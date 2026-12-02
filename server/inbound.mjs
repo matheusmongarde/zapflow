@@ -196,7 +196,7 @@ async function replyWithAi(contactId, text, send) {
   // Atendente assumiu durante a espera: a IA não responde por cima dele.
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
   if (isAutomationPaused(contact)) return null;
-  const reply = await processIncomingMessage(contactId, pendingClientText(contactId) || text); // já salva a mensagem da IA
+  const reply = await processIncomingMessage(contactId, pendingClientText(contactId) || text, { live: true }); // já salva a mensagem da IA
   if (reply?.replyText) recordSendResult(reply.messageId, await sendSafely(send, reply.replyText));
   return reply;
 }

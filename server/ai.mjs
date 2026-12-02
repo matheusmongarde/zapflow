@@ -549,7 +549,8 @@ export async function callBYOK({
   }
 }
 
-export async function processIncomingMessage(contactId, text) {
+// live = mensagem real do WhatsApp: o texto reserva sai sem os avisos internos de configuração.
+export async function processIncomingMessage(contactId, text, { live = false } = {}) {
   const contact = db.prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
   if (!contact) return null;
   try { attributeFromText(contactId, text); } catch {}
@@ -697,6 +698,8 @@ ${packInsight ? `Informação externa consultada agora: ${packInsight}` : ''}`;
       replyText = `Recebido, ${contact.name.split(' ')[0]}! Anotei tudo aqui no seu histórico. Me diz qual é a sua maior prioridade hoje para eu te indicar o melhor caminho? (Configure sua chave BYOK em Conexões para ativar o LLM ao vivo.)`;
     }
   }
+
+  if (live && !res.text?.trim()) replyText = replyText.replace(/\s*\((?:Dica: conecte|Configure sua chave)[^)]*\)/g, '').trim();
 
   // Lightweight live dossier enrichment (works with or without API key)
   const nextDossier = {

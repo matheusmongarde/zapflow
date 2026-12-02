@@ -281,7 +281,11 @@ export function registerWhatsAppWebhookRoutes(app, { onIncomingMessage }) {
         body.data?.message?.extendedTextMessage?.text ||
         body.body ||
         '';
-      if (phone && text && typeof onIncomingMessage === 'function') {
+      // Mensagem do próprio número ou de grupo não é atendimento: responder gera laço ou spam em grupo.
+      const fromMe = Boolean(body.fromMe || body.data?.key?.fromMe);
+      const chatId = String(body.data?.key?.remoteJid || body.from || body.phone || '');
+      const isGroup = Boolean(body.isGroup) || /@g\.us$|@broadcast$|-group$/.test(chatId);
+      if (!fromMe && !isGroup && phone && text && typeof onIncomingMessage === 'function') {
         await onIncomingMessage({
           phone,
           name: body.pushName || body.senderName || phone,
