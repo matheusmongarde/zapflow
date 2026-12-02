@@ -3,6 +3,8 @@
 // (palavra-chave, boas-vindas, fora do horário) e, se nada bater, a IA.
 import { db, getSetting, setSetting, uid } from './db.mjs';
 import { processIncomingMessage } from './ai.mjs';
+import { routeInbound } from './companies.mjs';
+import { LABELS } from './media.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 
@@ -205,8 +207,12 @@ async function replyWithAi(contactId, text, send) {
 // a IA, a origem do lead e a detecção de intenção ("quanto custa?") veem a sequência inteira.
 function pendingClientText(contactId) {
   const rows = db
-    .prepare('SELECT sender, body FROM messages WHERE contact_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 20')
-    .all(contactId);
+        .prepare(
+      `SELECT sender, body FROM messages WHERE contact_id = ?
+       AND company_id IS (SELECT company_id FROM contact_routing WHERE contact_id = ?)
+       ORDER BY created_at DESC, rowid DESC LIMIT 20`
+    )
+    .all(contactId, contactId);
   const burst = [];
   for (const r of rows) {
     if (r.sender !== 'client') break;
@@ -231,9 +237,11 @@ function scheduleAiReply(contactId, text, send, waitMs) {
 /**
  * @param {{ phone: string, name?: string, text: string, waId?: string, send: (text: string) => Promise<any>, meta?: object, skipAutomation?: boolean }} input
  */
-export async function handleInboundMessage({ phone, name, text, waId, send, meta = {}, skipAutomation = false }) {
+export async function handleInboundMessage({ phone, name, text, waId, send, meta = {}, skipAutomation = false, media }) {
   const clean = String(phone || '').replace(/\D/g, '');
-  const body = String(text || '').trim();
+  const caption = String(text || '').trim();
+  // media = { type, load() } (API oficial): o download só acontece depois da checagem de repetição.
+  const body = caption || (media ? LABELS[media.type] || LABELS.document : '');
   if (!clean || !body) return null;
   // A Meta reenvia o webhook quando não recebe 200 a tempo, e o Baileys pode reentregar
   // mensagens ao reconectar: a mesma mensagem não pode ser salva nem respondida duas vezes.
@@ -254,12 +262,39 @@ export async function handleInboundMessage({ phone, name, text, waId, send, meta
     db.prepare('UPDATE contacts SET last_message_at = ? WHERE id = ?').run(now, contact.id);
   }
 
+  // Define a empresa antes de gravar, para a mensagem já nascer com a dona certa.
+  const route = routeInbound(contact.id, caption);
+  const messageId = uid('msg');
+  const baseMeta = { ...(waId ? { waId } : {}), ...meta };
   db.prepare(
     "INSERT INTO messages (id, contact_id, sender, agent_name, body, meta_json, created_at) VALUES (?, ?, 'client', NULL, ?, ?, ?)"
-  ).run(uid('msg'), contact.id, body, JSON.stringify({ ...(waId ? { waId } : {}), ...meta }), now);
+  ).run(messageId, contact.id, body, JSON.stringify(baseMeta), now);
+
+  if (media) {
+    let extra;
+    try {
+      extra = { media: await media.load() };
+    } catch (err) {
+      console.error('[mídia]', err?.message || err);
+      extra = { mediaError: 'Não foi possível baixar o arquivo.' };
+    }
+    db.prepare('UPDATE messages SET meta_json = ? WHERE id = ?').run(JSON.stringify({ ...baseMeta, ...extra }), messageId);
+  }
+
+  // Sem empresa definida não há regra nem IA: só a pergunta, ou espera na triagem.
+  if (!route.companyId) {
+    if (route.ask && !isAutomationPaused(contact)) {
+      const askId = uid('msg');
+      db.prepare(
+        "INSERT INTO messages (id, contact_id, sender, agent_name, body, meta_json, created_at) VALUES (?, ?, 'ai', 'Resposta automática', ?, ?, ?)"
+      ).run(askId, contact.id, route.ask, JSON.stringify({ automatica: true, regra: 'escolha-empresa' }), new Date().toISOString());
+      recordSendResult(askId, await sendSafely(send, route.ask));
+    }
+    return { contactId: contact.id, triage: true };
+  }
 
   // Mídia sem texto (áudio sem transcrição, foto sem legenda): fica salva para o atendente, sem resposta automática.
-  if (skipAutomation) return { contactId: contact.id, skipped: true };
+  if (skipAutomation || (media && !caption)) return { contactId: contact.id, skipped: true };
 
   // Conversa com um atendente: a mensagem fica salva, mas nada responde por cima dele.
   if (isAutomationPaused(contact)) return { contactId: contact.id, paused: true };

@@ -30,7 +30,7 @@ const AUTH_DIR = path.resolve(__dirname, '..', 'data', 'baileys-auth');
 const MEDIA_DIR = path.resolve(__dirname, '..', 'data', 'media'); // servido em /api/media
 
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
-const EXT = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
+const EXT = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4' };
 
 /**
  * Áudio, imagem e documento recebidos: salva o arquivo e devolve o texto e o meta da mensagem.
@@ -39,9 +39,9 @@ const EXT = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'imag
 async function readIncomingMedia(m) {
   const msg = m.message;
   const doc = msg.documentMessage || msg.documentWithCaptionMessage?.message?.documentMessage;
-  const kind = msg.audioMessage ? 'audio' : msg.imageMessage ? 'image' : doc ? 'document' : null;
+  const kind = msg.audioMessage ? 'audio' : msg.imageMessage ? 'image' : msg.videoMessage ? 'video' : doc ? 'document' : null;
   if (!kind) return null;
-  const part = msg.audioMessage || msg.imageMessage || doc;
+  const part = msg.audioMessage || msg.imageMessage || msg.videoMessage || doc;
   const mimetype = String(part.mimetype || '');
   // Arquivo grande demais não é baixado (vai inteiro para a memória): fica o aviso na conversa.
   const size = Number(part.fileLength?.toString?.() ?? part.fileLength ?? 0);
@@ -66,6 +66,7 @@ async function readIncomingMedia(m) {
     return { text: transcription || '🎤 Áudio recebido (sem transcrição)', hasText: Boolean(transcription), meta: { audioUrl: url, transcription } };
   }
   if (kind === 'image') return { text: caption || '📷 Imagem recebida', hasText: Boolean(caption), meta: { imageUrl: url, caption } };
+  if (kind === 'video') return { text: caption || '🎬 Vídeo recebido', hasText: Boolean(caption), meta: { videoUrl: url, caption } };
   return { text: caption || `📄 ${part.fileName || 'Documento recebido'}`, hasText: Boolean(caption), meta: { fileUrl: url, fileName: part.fileName || '' } };
 }
 
@@ -332,6 +333,22 @@ export async function sendWhatsAppText(phone, text, { typing = true } = {}) {
     return { sentViaWhatsApp: true, waId: sent?.key?.id || null };
   } catch (err) {
     return { sentViaWhatsApp: false, reason: err.message };
+  }
+}
+
+export async function sendWhatsAppMedia(phone, buffer, media, caption = '') {
+  if (!sock || status !== 'connected') return { sent: false, reason: 'WhatsApp não conectado.' };
+  const content =
+    media.type === 'image' ? { image: buffer, caption }
+    : media.type === 'video' ? { video: buffer, caption }
+    : media.type === 'audio' ? { audio: buffer, mimetype: media.mime }
+    : { document: buffer, mimetype: media.mime, fileName: media.name, caption };
+  try {
+    const sent = await humanSend(jidForPhone(phone), content, -1);
+    rememberSent(sent);
+    return { sent: true, waId: sent?.key?.id || null };
+  } catch (err) {
+    return { sent: false, reason: err?.message || 'Falha ao enviar o arquivo.' };
   }
 }
 

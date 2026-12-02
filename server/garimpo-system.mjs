@@ -31,7 +31,7 @@ function getMasterKey() {
   return key;
 }
 
-function encryptSecret(plain) {
+export function encryptSecret(plain) {
   const key = getMasterKey();
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -40,7 +40,7 @@ function encryptSecret(plain) {
   return `enc:v1:${iv.toString('base64')}:${tag.toString('base64')}:${enc.toString('base64')}`;
 }
 
-function decryptSecret(value) {
+export function decryptSecret(value) {
   if (!value || typeof value !== 'string') return '';
   if (!value.startsWith('enc:v1:')) return value;
   const parts = value.split(':');

@@ -344,15 +344,20 @@ const PUBLIC_API_PATHS = new Set([
   '/api/integrations/google-calendar/callback',
 ]);
 
+const MEMBER_PATHS = new Set(['/api/auth/logout-all', '/api/auth/change-password']);
+const isMemberPath = (path) => MEMBER_PATHS.has(path) || path === '/api/company-inbox' || path.startsWith('/api/company-inbox/');
+
 export function requireAuthMiddleware(req, res, next) {
-  if (!req.path.startsWith('/api/')) return next();
-  if (PUBLIC_API_PATHS.has(req.path)) return next();
+  // O Express casa rotas sem diferenciar maiúsculas: comparar o caminho cru deixava /API/... passar sem login.
+  const path = req.path.toLowerCase();
+  if (path !== '/api' && !path.startsWith('/api/')) return next();
+  if (PUBLIC_API_PATHS.has(path) || path.startsWith('/api/checkout-hook/')) return next();
 
   // Check API rate limit on all API requests
   return apiRateLimiter(req, res, () => {
     // 1) Bearer API Key / MCP token (stateless, no CSRF needed) — só na API pública /api/v1.
     // Antes valia em toda a /api: um token de integração vazado virava acesso de admin.
-    if (req.path.startsWith('/api/v1/') && verifyBearerToken(req)) {
+    if (path.startsWith('/api/v1/') && verifyBearerToken(req)) {
       req.authType = 'bearer';
       return next();
     }
@@ -373,6 +378,12 @@ export function requireAuthMiddleware(req, res, next) {
         logAudit('csrf_blocked', req, user.email, `Origin rejeitada: ${origin}`);
         return res.status(403).json({ error: 'Origem da requisição bloqueada por proteção CSRF.' });
       }
+    }
+
+    // Só o dono acessa o sistema inteiro. Os demais usuários ficam restritos ao atendimento
+    // das próprias empresas, porque os outros módulos ainda não são separados por empresa.
+    if (user.role !== 'admin' && !isMemberPath(path)) {
+      return res.status(403).json({ error: 'Seu usuário só tem acesso ao atendimento das suas empresas.' });
     }
 
     req.authUser = user;

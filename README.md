@@ -120,6 +120,19 @@ Use `{nome}` no texto para o primeiro nome do cliente. As respostas aparecem na 
 
 A conversa segue o visual do WhatsApp: balões verde/branco, separador de dia, `*negrito*`, `_itálico_`, `~riscado~` e links clicáveis, em tema claro e escuro.
 
+## Multiempresa
+
+Na aba **Empresas** o dono cadastra as empresas do grupo e os usuários da equipe.
+
+- O cadastro do cliente é compartilhado; cada conversa pertence a uma empresa.
+- Um número pode atender várias empresas: a mensagem vai pela palavra-chave ou o cliente escolhe em um menu. Sem resposta, fica na triagem. Após 7 dias parado, o atendimento é perguntado de novo.
+- A equipe acessa **somente** o atendimento das empresas liberadas. A transferência leva o cliente, não o histórico anterior.
+- Ao criar a segunda empresa, o histórico existente fica na primeira, com backup do banco em `data/`.
+
+**Checkout (Cakto e Kiwify):** em **Configurações → Conexões → Checkout**, cada empresa cadastra o segredo do webhook, os links de pagamento e as mensagens automáticas (desligadas por padrão). Receber eventos exige endereço público com HTTPS.
+
+Ainda não são separados por empresa: funil, propostas, pedidos, catálogo, financeiro, agenda e Consulta (visíveis só ao dono). Com várias empresas, a IA não usa o catálogo nem o dossiê, e as respostas automáticas por regra continuam únicas para o número.
+
 ## Destaques de operação
 
 ### Consulta e inteligência

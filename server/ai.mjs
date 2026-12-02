@@ -1,4 +1,5 @@
 import { db, getSetting, setSetting, uid } from './db.mjs';
+import { isMultiCompany, getCompany, getRouting } from './companies.mjs';
 import { queryDataJudProcess, auditLeadWebsite } from './packs.mjs';
 import { attributeFromText } from './tracking.mjs';
 import { listCatalogProducts } from './catalog-v3.mjs';
@@ -554,12 +555,19 @@ export async function processIncomingMessage(contactId, text) {
   if (!contact) return null;
   try { attributeFromText(contactId, text); } catch {}
 
-  const products = listCatalogProducts();
+  // Com várias empresas, a IA só enxerga a conversa e a identidade da empresa que atende agora.
+  // Catálogo e dossiê ainda são globais, por isso ficam de fora.
+  const multi = isMultiCompany();
+  const company = multi ? getCompany(getRouting(contactId)?.company_id) : null;
+  if (multi && !company) return null;
+  const products = multi ? [] : listCatalogProducts();
   const agents = db.prepare('SELECT * FROM agents WHERE active = 1').all();
-  const history = db
-    .prepare('SELECT sender, body FROM messages WHERE contact_id = ? ORDER BY created_at DESC LIMIT 12')
-    .all(contactId)
-    .reverse();
+  const history = (multi
+    ? db
+        .prepare("SELECT sender, body FROM messages WHERE contact_id = ? AND company_id = ? AND sender != 'system' ORDER BY created_at DESC LIMIT 12")
+        .all(contactId, company.id)
+    : db.prepare('SELECT sender, body FROM messages WHERE contact_id = ? ORDER BY created_at DESC LIMIT 12').all(contactId)
+  ).reverse();
 
   // Detect niche super-power triggers automatically (CNJ number or Website URL)
   let packInsight = '';
@@ -607,8 +615,10 @@ export async function processIncomingMessage(contactId, text) {
     })
     .join('\n');
 
-  const dossier = JSON.parse(contact.dossier_json || '{}');
-  const companyProfile = getSetting('company_profile', null);
+  const dossier = multi ? {} : JSON.parse(contact.dossier_json || '{}');
+  const companyProfile = multi
+    ? { companyName: company.name, whatWeDo: company.about, toneOfVoice: company.tone }
+    : getSetting('company_profile', null);
   let companyContextText = '';
   if (companyProfile && typeof companyProfile === 'object') {
     const lines = [];
@@ -719,12 +729,16 @@ ${packInsight ? `Informação externa consultada agora: ${packInsight}` : ''}`;
   }
 
   const now = new Date().toISOString();
-  db.prepare('UPDATE contacts SET dossier_json = ?, recommended_product_id = ?, last_message_at = ? WHERE id = ?').run(
-    JSON.stringify(nextDossier),
-    matchedProdId || null,
-    now,
-    contactId
-  );
+  if (multi) {
+    db.prepare('UPDATE contacts SET last_message_at = ? WHERE id = ?').run(now, contactId);
+  } else {
+    db.prepare('UPDATE contacts SET dossier_json = ?, recommended_product_id = ?, last_message_at = ? WHERE id = ?').run(
+      JSON.stringify(nextDossier),
+      matchedProdId || null,
+      now,
+      contactId
+    );
+  }
 
   const msgId = uid('msg');
   db.prepare(

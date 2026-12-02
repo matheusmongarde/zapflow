@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { db, getSetting, localDate, setSetting, uid } from './db.mjs';
+import { db, getSetting, localDate, setSetting, uid, DB_PATH } from './db.mjs';
 import { handleInboundMessage, getAutoReplyConfig, saveAutoReplyConfig, pickRuleReply, pauseAutomation, resumeAutomation } from './inbound.mjs';
 import {
   securityHeadersMiddleware,
@@ -27,9 +27,14 @@ import {
   sendWhatsAppTextUnified as sendWhatsAppText,
   getWhatsAppStatusUnified as getWhatsAppStatus,
   registerWhatsAppWebhookRoutes,
+  sendWhatsAppMediaUnified,
   getActiveWhatsAppProvider,
 } from './whatsapp-dispatcher.mjs';
+import { MEDIA_DIR } from './media.mjs';
+import { registerBackups } from './backup.mjs';
+import { registerCheckoutRoutes } from './checkout.mjs';
 import { handleMcpRequest, MCP_TOOLS } from './mcp.mjs';
+import { registerCompanyRoutes } from './companies.mjs';
 import { generatePixCharge } from './pix.mjs';
 import { AUDIO_DIR, getVoiceConfig, getVoiceStudioStatus, synthesizeSpeech } from './voice.mjs';
 import { PUBLIC_API_CATALOG, enrichApiCatalog, getPublicApiAuditSummary } from './api-catalog.mjs';
@@ -65,13 +70,14 @@ app.use(securityHeadersMiddleware);
 app.use(strictCorsMiddleware);
 const captureTrackingBody = (req, _res, buffer) => {
   if (req.path === '/t/collect') req.trackingRawBody = buffer;
-  if (req.path === '/api/whatsapp/webhook') req.rawBody = buffer; // assinatura da Meta é sobre os bytes crus
+  // Assinaturas (Meta, Cakto, Kiwify) são conferidas sobre os bytes crus.
+  if (req.path === '/api/whatsapp/webhook' || req.path.startsWith('/api/checkout-hook/')) req.rawBody = buffer;
 };
 app.use(express.json({ limit: '10mb', verify: captureTrackingBody }));
-registerAuthRoutes(app);
+// O filtro vem antes: trocar senha, sair de tudo e auditoria dependem de req.authUser.
 app.use(requireAuthMiddleware);
+registerAuthRoutes(app);
 
-const MEDIA_DIR = path.resolve(__dirname, '..', 'data', 'media');
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 // --- MCP Endpoint (JSON-RPC 2.0 + Bearer token) ---
@@ -355,9 +361,17 @@ app.get('/api/whatsapp/status', (_req, res) => res.json(getWhatsAppStatus()));
 app.post('/api/whatsapp/connect', async (_req, res) => res.json(await connectWhatsApp()));
 app.post('/api/whatsapp/disconnect', async (req, res) => res.json(await disconnectWhatsApp(Boolean(req.body?.wipe))));
 
+registerCompanyRoutes(app, { sendText: (phone, text) => sendWhatsAppText(phone, text, { typing: false }), sendMedia: sendWhatsAppMediaUnified });
+registerCheckoutRoutes(app, { sendText: sendWhatsAppText });
+registerBackups(app, {
+  db,
+  dataDir: path.resolve(__dirname, '..', 'data'),
+  automatic: DB_PATH !== ':memory:',
+});
+
 registerWhatsAppWebhookRoutes(app, {
-  onIncomingMessage: ({ phone, name, text, waId }) =>
-    handleInboundMessage({ phone, name, text, waId, send: (reply) => sendWhatsAppText(phone, reply) }),
+  onIncomingMessage: ({ phone, name, text, waId, media }) =>
+    handleInboundMessage({ phone, name, text, waId, media, send: (reply) => sendWhatsAppText(phone, reply) }),
 });
 
 // --- Resposta automática por regras ---
