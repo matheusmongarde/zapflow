@@ -171,6 +171,7 @@ const PROVIDER_MONOGRAM: Record<string, string> = {
   evolution: 'Ev',
   meta: 'Me',
   zapi: 'ZA',
+  ementaizap: 'EZ',
   anthropic: 'Cl',
   openai: 'AI',
   gemini: 'Ge',
@@ -928,7 +929,9 @@ export function ConnectionsHub({
                     <p>
                       {activeProvider.id === 'meta'
                         ? 'Cadastre esta URL no Meta for Developers (WhatsApp → Configuração → Webhook) usando o mesmo Verify Token abaixo.'
-                        : 'Cadastre esta URL como webhook de mensagens recebidas no seu gateway.'}{' '}
+                        : activeProvider.id === 'ementaizap'
+                          ? 'No painel do Ementai Zap, abra a instância e cole esta URL em Webhook. Copie de lá o segredo do webhook e salve no campo acima para o ZapFlow conferir a assinatura.'
+                          : 'Cadastre esta URL como webhook de mensagens recebidas no seu gateway.'}{' '}
                       Ela tem um token secreto: não publique.
                     </p>
                     <p className="mono" style={{ marginTop: 4, wordBreak: 'break-all' }}>{webhookUrl || 'Carregando…'}</p>

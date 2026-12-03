@@ -102,7 +102,9 @@ Duas formas de conectar, em **Configurações → Conexões**:
 
 > ⚠️ **Baileys não é oficial.** Ele imita o WhatsApp Web e não tem aval da Meta: disparo em massa ou automação agressiva pode bloquear o número. Para CRM em produção use a API oficial; o QR serve para testar ou para volume baixo num número secundário.
 
-O mesmo webhook aceita payloads de Evolution, Z-API, UAZAPI e WAHA.
+O mesmo webhook aceita payloads de Evolution, Z-API, UAZAPI, WAHA e [Ementai Zap](https://zap.ementai.com.br).
+
+**Ementai Zap:** em **Conexões → WhatsApp → Ementai Zap**, cole a API key do número (a URL da API é opcional; o padrão é `https://zap.ementai.com.br/api`). O envio usa `POST /v1/send` e o botão **Testar** consulta `/v1/status`. No painel do Ementai Zap, cadastre como webhook a URL mostrada no ZapFlow e copie o segredo do webhook para o campo **Segredo do webhook (HMAC)**: com ele salvo, o ZapFlow só aceita eventos com `x-ementai-signature` válida e de até 5 minutos.
 
 > 🔐 **O webhook tem token.** Sem a assinatura da Meta, a mensagem só entra se vier com o token secreto (`?token=zwh_...` na URL ou no header `X-ZapFlow-Token`). Copie a URL completa em **Conexões → WhatsApp** e cadastre no seu gateway. **Se você já usava Evolution, Z-API, UAZAPI ou WAHA, troque a URL cadastrada pela nova**, senão as mensagens param de chegar.
 

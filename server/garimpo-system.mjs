@@ -141,6 +141,20 @@ export const CONNECTION_GROUPS = [
         ],
       },
       {
+        id: 'ementaizap',
+        nome: 'Ementai Zap',
+        resumo: 'Gateway de WhatsApp com API key por número (Evolution Go por trás). Webhook assinado com HMAC. Não oficial: risco de banimento do número.',
+        naoOficial: true,
+        riscoBan: true,
+        badge: 'Não oficial · Risco de ban',
+        ondePegar: { texto: 'Painel do Ementai Zap → Instâncias → API key e Webhook', link: 'https://zap.ementai.com.br' },
+        campos: [
+          { id: 'url', rotulo: 'URL da API do Ementai Zap', tipo: 'url', opcional: true, exemplo: 'https://zap.ementai.com.br/api', dica: 'Deixe vazio para usar https://zap.ementai.com.br/api.' },
+          { id: 'apiKey', rotulo: 'API key do número', secreto: true },
+          { id: 'webhookSecret', rotulo: 'Segredo do webhook (HMAC)', secreto: true, opcional: true, dica: 'Com ele o ZapFlow confere a assinatura x-ementai-signature. Cadastre no Ementai Zap a URL do webhook mostrada abaixo.' },
+        ],
+      },
+      {
         id: 'waha',
         nome: 'WAHA / WPPConnect',
         resumo: 'Servidor não oficial HTTP (Docker/self-hosted) conectado via WhatsApp Web. Risco de banimento.',
@@ -944,6 +958,10 @@ export function registerSystemRoutes(app, deps) {
         const wa = deps.getWhatsAppStatus();
         if (wa.status === 'connected') return res.json({ ok: true, message: `Conectado como ${wa.connectedUser?.name || 'WhatsApp'}.` });
         return res.json({ ok: false, error: 'WhatsApp Baileys desconectado. Gere o QR Code para parear.' });
+      }
+      if (groupId === 'whatsapp' && providerId === 'ementaizap') {
+        const { getEmentaiZapStatus } = await import('./whatsapp-dispatcher.mjs');
+        return res.json(await getEmentaiZapStatus());
       }
       if (groupId === 'ia') {
         const { testConsultAiConnection } = await import('./ai.mjs');
