@@ -177,6 +177,7 @@ const PROVIDER_MONOGRAM: Record<string, string> = {
   grok: 'xA',
   deepseek: 'DS',
   openrouter: 'OR',
+  aimlapi: 'AI',
   ollama: '</>',
   builtin: 'BR',
   elevenlabs: '11',
@@ -747,7 +748,7 @@ export function ConnectionsHub({
               <div className="bento-head">
                 <div>
                   <div className="bento-title">IA (BYOK)</div>
-                  <div className="bento-sub">{data.aiConfig.model || '7 provedores'}</div>
+                  <div className="bento-sub">{data.aiConfig.model || '8 provedores'}</div>
                 </div>
                 <span className="bento-arrow"><ArrowUpRight size={15} /></span>
               </div>

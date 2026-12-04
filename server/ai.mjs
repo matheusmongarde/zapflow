@@ -18,6 +18,7 @@ const PROVIDER_ENDPOINTS = {
   grok: 'https://api.x.ai/v1/chat/completions',
   deepseek: 'https://api.deepseek.com/v1/chat/completions',
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+  aimlapi: 'https://api.aimlapi.com/v1/chat/completions',
   ollama: 'http://127.0.0.1:11434/v1/chat/completions',
 };
 
@@ -28,6 +29,7 @@ const PROVIDER_DEFAULT_MODELS = {
   grok: 'grok-4.3',
   deepseek: 'deepseek-chat',
   openrouter: 'openai/gpt-5-mini',
+  aimlapi: 'gpt-5-mini',
   ollama: 'llama3.2',
 };
 

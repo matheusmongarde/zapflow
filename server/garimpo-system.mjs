@@ -223,6 +223,16 @@ export const CONNECTION_GROUPS = [
         ],
       },
       {
+        id: 'aimlapi',
+        nome: 'AI/ML API',
+        resumo: 'Uma chave só para milhares de modelos, no mesmo caminho compatível com OpenAI.',
+        ondePegar: { texto: 'AI/ML API → API keys', link: 'https://aimlapi.com/app/keys' },
+        campos: [
+          { id: 'chave', rotulo: 'Chave de API', secreto: true, exemplo: 'sk-…' },
+          { id: 'modelo', rotulo: 'Modelo', exemplo: 'gpt-5-mini', sugestoes: ['gpt-5-mini', 'claude-sonnet-5-5', 'deepseek-chat'] },
+        ],
+      },
+      {
         id: 'ollama',
         nome: 'Ollama / Compatível OpenAI',
         resumo: 'Qualquer endpoint /chat/completions local ou próprio (Ollama, LM Studio, Groq, Together).',
